@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "351930959006",
+    "firebase_url": "https://iot-aquaculture-monitoring-default-rtdb.firebaseio.com",
+    "project_id": "iot-aquaculture-monitoring",
+    "storage_bucket": "iot-aquaculture-monitoring.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:351930959006:android:4d66c5a7c272f3d51da78f",
+        "android_client_info": {
+          "package_name": "com.pondiq.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD1rEx62ctSJocR-zf2BoarQDNVqBy-2Fc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:351930959006:android:836b324a31afbea51da78f",
+        "android_client_info": {
+          "package_name": "com.pondiq.jhonnydeep"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD1rEx62ctSJocR-zf2BoarQDNVqBy-2Fc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
