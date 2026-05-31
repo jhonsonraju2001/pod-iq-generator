@@ -24,7 +24,7 @@ export interface Schedule {
   startTime: string;
   stopTime: string;
   enabled: boolean;
-  repeat: "once" | "daily" | "custom";
+  repeat: "daily" | "custom";
   customDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
 }
 

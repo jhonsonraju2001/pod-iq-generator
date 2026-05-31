@@ -193,8 +193,8 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
         // Only fall back to the root snapshot value when we have nothing yet.
         const existing = pondStates[id]; // existing live state (may be undefined on first load)
 
-        const snapshotLastSeen = typeof pondData?.status?.lastSeen === "number" && pondData.status.lastSeen > 0
-          ? pondData.status.lastSeen
+        const snapshotLastSeen = typeof pondData?.gateway?.lastSeen === "number" && pondData.gateway.lastSeen > 0
+          ? pondData.gateway.lastSeen
           : null;
 
         const liveLastSeen = existing?.lastSeen ?? snapshotLastSeen;
@@ -204,17 +204,17 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
           pondId: id,
           pondName: pondData?.pondName || "Pond",
           lastSeen: liveLastSeen,
-          powerState: existing?.powerState ?? (pondData?.devices?.power?.state === true),
-          lightState: existing?.lightState ?? (pondData?.devices?.light?.state === true),
-          motorState: existing?.motorState ?? (pondData?.devices?.motor?.state === true),
-          rssi: existing?.rssi ?? (pondData?.status?.rssi ?? null),
+          powerState: existing?.powerState ?? (pondData?.gateway?.relays?.power?.state === true),
+          lightState: existing?.lightState ?? (pondData?.gateway?.relays?.light?.state === true),
+          motorState: existing?.motorState ?? (pondData?.gateway?.relays?.generator?.state === true),
+          rssi: existing?.rssi ?? (pondData?.gateway?.wifiRSSI ?? null),
           status: liveStatus,
           isAlertSilenced: existing?.isAlertSilenced ?? (pondData?.status?.isAlertSilenced === true),
           schedules: existing?.schedules ?? Object.entries(pondData?.schedules || {}).map(([sid, val]: [string, any]) => ({ id: sid, ...val })),
           deviceModes: {
-            power: existing?.deviceModes?.power ?? (pondData?.devices?.power?.mode || "manual"),
-            light: existing?.deviceModes?.light ?? (pondData?.devices?.light?.mode || "manual"),
-            motor: existing?.deviceModes?.motor ?? (pondData?.devices?.motor?.mode || "manual"),
+            power: existing?.deviceModes?.power ?? (pondData?.gateway?.relays?.power?.mode || "manual"),
+            light: existing?.deviceModes?.light ?? (pondData?.gateway?.relays?.light?.mode || "manual"),
+            motor: existing?.deviceModes?.motor ?? (pondData?.gateway?.relays?.generator?.mode || "manual"),
           },
         };
       }
@@ -224,7 +224,7 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
       for (const pondId of userPondIds) {
         const basePath = `ponds/${pondId}`;
 
-        const u1 = onValue(ref(db, `${basePath}/status/lastSeen`), (s) => {
+        const u1 = onValue(ref(db, `${basePath}/gateway/lastSeen`), (s) => {
           const val = s.val();
           const isValidTimestamp = typeof val === "number" && val > 0;
           if (isValidTimestamp) {
@@ -252,28 +252,28 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
           });
         });
 
-        const u2 = onValue(ref(db, `${basePath}/devices/power/state`), (s) => {
+        const u2 = onValue(ref(db, `${basePath}/gateway/relays/power/state`), (s) => {
           setPondStates(prev => ({
             ...prev,
             [pondId]: { ...prev[pondId], powerState: safeBooleanUpdate(prev[pondId]?.powerState ?? false, s.val()) },
           }));
         });
 
-        const u3 = onValue(ref(db, `${basePath}/devices/light/state`), (s) => {
+        const u3 = onValue(ref(db, `${basePath}/gateway/relays/light/state`), (s) => {
           setPondStates(prev => ({
             ...prev,
             [pondId]: { ...prev[pondId], lightState: safeBooleanUpdate(prev[pondId]?.lightState ?? false, s.val()) },
           }));
         });
 
-        const u4 = onValue(ref(db, `${basePath}/devices/motor/state`), (s) => {
+        const u4 = onValue(ref(db, `${basePath}/gateway/relays/generator/state`), (s) => {
           setPondStates(prev => ({
             ...prev,
             [pondId]: { ...prev[pondId], motorState: safeBooleanUpdate(prev[pondId]?.motorState ?? false, s.val()) },
           }));
         });
 
-        const u5 = onValue(ref(db, `${basePath}/status/rssi`), (s) => {
+        const u5 = onValue(ref(db, `${basePath}/gateway/wifiRSSI`), (s) => {
           setPondStates(prev => ({
             ...prev,
             [pondId]: { ...prev[pondId], rssi: s.val() !== null && s.val() !== undefined ? s.val() : prev[pondId]?.rssi },
@@ -296,7 +296,7 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
           }));
         });
 
-        const u8 = onValue(ref(db, `${basePath}/devices/power/mode`), (s) => {
+        const u8 = onValue(ref(db, `${basePath}/gateway/relays/power/mode`), (s) => {
           setPondStates(prev => ({
             ...prev,
             [pondId]: {
@@ -306,7 +306,7 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
           }));
         });
 
-        const u9 = onValue(ref(db, `${basePath}/devices/light/mode`), (s) => {
+        const u9 = onValue(ref(db, `${basePath}/gateway/relays/light/mode`), (s) => {
           setPondStates(prev => ({
             ...prev,
             [pondId]: {
@@ -316,7 +316,7 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
           }));
         });
 
-        const u10 = onValue(ref(db, `${basePath}/devices/motor/mode`), (s) => {
+        const u10 = onValue(ref(db, `${basePath}/gateway/relays/generator/mode`), (s) => {
           setPondStates(prev => ({
             ...prev,
             [pondId]: {
@@ -394,7 +394,8 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return; // Do not execute write now
     }
 
-    const path = `ponds/${pondId}/devices/${device}`;
+    const relayName = device === "motor" ? "generator" : device;
+    const path = `ponds/${pondId}/gateway/relays/${relayName}`;
     
     // Command Reliability & Offline Queue
     // We update Firebase first.
@@ -417,6 +418,35 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
         message: `${deviceLabel} turned ${newState ? "ON" : "OFF"} (${modeLabel})`,
         timestamp: Date.now(),
       });
+
+      // ==========================================
+      // ATS INTERLOCK RULE
+      // ==========================================
+      if (newState === true) {
+        if (device === "power" && pond.motorState === true) {
+          // If Aerator turned ON, ensure Generator is OFF
+          await set(ref(db, `ponds/${pondId}/gateway/relays/generator/state`), false);
+          await set(ref(db, `ponds/${pondId}/gateway/relays/generator/startedAt`), null);
+          push(ref(db, `ponds/${pondId}/eventLogs`), {
+            type: "power",
+            message: `Motor/Generator turned OFF (Interlock Rule)`,
+            timestamp: Date.now(),
+          });
+          if (modeLabel === "Manual") toast.warning("Generator turned OFF due to interlock rule.");
+        } else if (device === "motor" && pond.powerState === true) {
+          // If Generator turned ON, ensure Aerator is OFF
+          await set(ref(db, `ponds/${pondId}/gateway/relays/power/state`), false);
+          await set(ref(db, `ponds/${pondId}/gateway/relays/power/startedAt`), null);
+          push(ref(db, `ponds/${pondId}/eventLogs`), {
+            type: "power",
+            message: `Aerator turned OFF (Interlock Rule)`,
+            timestamp: Date.now(),
+          });
+          if (modeLabel === "Manual") toast.warning("Aerator turned OFF due to interlock rule.");
+        }
+      }
+      // ==========================================
+      
     } catch (e) {
       console.error("Failed to update device state", e);
       // Let standard offline queue handle it or ignore since Firebase SDK handles its own offline queue for `set`.
@@ -433,7 +463,8 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
       });
       return;
     }
-    await set(ref(db, `ponds/${pondId}/devices/${device}/mode`), mode);
+    const relayName = device === "motor" ? "generator" : device;
+    await set(ref(db, `ponds/${pondId}/gateway/relays/${relayName}/mode`), mode);
   };
 
   const isScheduleActive = (schedules: Schedule[], deviceType: string) => {
@@ -449,7 +480,6 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
         case "custom":
           if (!schedule.customDays?.includes(currentDay as string)) return false;
           break;
-        case "once": break;
         default: break;
       }
 
@@ -496,16 +526,7 @@ export const PondMonitorProvider: React.FC<{ children: React.ReactNode }> = ({ c
           }
         }
 
-        // Cleanup "once" schedules
-        for (const schedule of pond.schedules) {
-          if (schedule.enabled && schedule.repeat === "once" && schedule.stopTime) {
-            const [stopHours, stopMinutes] = schedule.stopTime.split(':').map(Number);
-            const stopTotalMinutes = stopHours * 60 + stopMinutes;
-            if (currentMinutes >= stopTotalMinutes + 1) {
-              await set(ref(db, `ponds/${pondId}/schedules/${schedule.id}/enabled`), false);
-            }
-          }
-        }
+
       }
     };
 

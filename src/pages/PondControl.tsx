@@ -51,7 +51,7 @@ const PondControl = () => {
   const [startTime, setStartTime] = useState("");
   const [stopTime, setStopTime] = useState("");
   const [device, setDevice] = useState<"aerator" | "light" | "motor">("aerator");
-  const [repeat, setRepeat] = useState<"once" | "daily" | "custom">("daily");
+  const [repeat, setRepeat] = useState<"daily" | "custom">("daily");
   const [customDays, setCustomDays] = useState<("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[]>([]);
   const [powerSending, setPowerSending] = useState(false);
   const [lightSending, setLightSending] = useState(false);
@@ -76,7 +76,7 @@ const PondControl = () => {
 
   useEffect(() => {
     if (!pondId) return;
-    const startRef = ref(db, `ponds/${pondId}/devices/power/startedAt`);
+    const startRef = ref(db, `ponds/${pondId}/gateway/relays/power/startedAt`);
     const unsub = onValue(startRef, (snap) => {
       setAeratorStartTime(snap.val() || null);
     });
@@ -89,7 +89,7 @@ const PondControl = () => {
 
   useEffect(() => {
     if (!pondId) return;
-    const startRef = ref(db, `ponds/${pondId}/devices/motor/startedAt`);
+    const startRef = ref(db, `ponds/${pondId}/gateway/relays/generator/startedAt`);
     const unsub = onValue(startRef, (snap) => {
       setMotorStartTime(snap.val() || null);
     });
@@ -295,15 +295,19 @@ const PondControl = () => {
         <div className="glass-card p-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Aerator</span>
-            <div className="flex items-center gap-2">
-              <span className={`text-[10px] font-bold transition-colors ${powerMode === "auto" ? "text-primary" : "text-muted-foreground"}`}>AUTO</span>
+            <div className="flex bg-secondary/60 rounded-full p-1">
               <button
-                onClick={() => powerMode === "auto" ? handleManualPower() : switchToAutoPower()}
-                className={`w-11 h-6 rounded-full transition-all duration-300 flex items-center px-1 cursor-pointer ${powerMode === "manual" ? "bg-warning" : "bg-primary"}`}
+                onClick={() => switchToAutoPower()}
+                className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${powerMode === "auto" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}
               >
-                <div className={`w-4 h-4 rounded-full bg-white shadow-md transition-transform duration-300 ${powerMode === "manual" ? "translate-x-5" : ""}`} />
+                AUTO
               </button>
-              <span className={`text-[10px] font-bold transition-colors ${powerMode === "manual" ? "text-warning" : "text-muted-foreground"}`}>MANUAL</span>
+              <button
+                onClick={() => handleManualPower()}
+                className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${powerMode === "manual" ? "bg-warning text-white shadow-sm" : "text-muted-foreground"}`}
+              >
+                MANUAL
+              </button>
             </div>
           </div>
           <AeratorControl
@@ -321,15 +325,19 @@ const PondControl = () => {
         <div className="glass-card p-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Light</span>
-            <div className="flex items-center gap-2">
-              <span className={`text-[10px] font-bold transition-colors ${lightMode === "auto" ? "text-primary" : "text-muted-foreground"}`}>AUTO</span>
+            <div className="flex bg-secondary/60 rounded-full p-1">
               <button
-                onClick={() => lightMode === "auto" ? handleManualLight() : switchToAutoLight()}
-                className={`w-11 h-6 rounded-full transition-all duration-300 flex items-center px-1 cursor-pointer ${lightMode === "manual" ? "bg-warning" : "bg-primary"}`}
+                onClick={() => switchToAutoLight()}
+                className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${lightMode === "auto" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}
               >
-                <div className={`w-4 h-4 rounded-full bg-white shadow-md transition-transform duration-300 ${lightMode === "manual" ? "translate-x-5" : ""}`} />
+                AUTO
               </button>
-              <span className={`text-[10px] font-bold transition-colors ${lightMode === "manual" ? "text-warning" : "text-muted-foreground"}`}>MANUAL</span>
+              <button
+                onClick={() => handleManualLight()}
+                className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${lightMode === "manual" ? "bg-warning text-white shadow-sm" : "text-muted-foreground"}`}
+              >
+                MANUAL
+              </button>
             </div>
           </div>
           <LightControl
@@ -346,15 +354,19 @@ const PondControl = () => {
         <div className="glass-card p-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Motor</span>
-            <div className="flex items-center gap-2">
-              <span className={`text-[10px] font-bold transition-colors ${motorMode === "auto" ? "text-primary" : "text-muted-foreground"}`}>AUTO</span>
+            <div className="flex bg-secondary/60 rounded-full p-1">
               <button
-                onClick={() => motorMode === "auto" ? handleManualMotor() : switchToAutoMotor()}
-                className={`w-11 h-6 rounded-full transition-all duration-300 flex items-center px-1 cursor-pointer ${motorMode === "manual" ? "bg-warning" : "bg-primary"}`}
+                onClick={() => switchToAutoMotor()}
+                className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${motorMode === "auto" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}
               >
-                <div className={`w-4 h-4 rounded-full bg-white shadow-md transition-transform duration-300 ${motorMode === "manual" ? "translate-x-5" : ""}`} />
+                AUTO
               </button>
-              <span className={`text-[10px] font-bold transition-colors ${motorMode === "manual" ? "text-warning" : "text-muted-foreground"}`}>MANUAL</span>
+              <button
+                onClick={() => handleManualMotor()}
+                className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${motorMode === "manual" ? "bg-warning text-white shadow-sm" : "text-muted-foreground"}`}
+              >
+                MANUAL
+              </button>
             </div>
           </div>
           <MotorControl
@@ -438,10 +450,9 @@ const PondControl = () => {
               <label className="text-sm font-bold text-muted-foreground mb-1.5 block">Repeat</label>
               <select 
                 value={repeat} 
-                onChange={(e) => setRepeat(e.target.value as "once" | "daily" | "custom")}
+                onChange={(e) => setRepeat(e.target.value as "daily" | "custom")}
                 className="pond-input"
               >
-                <option value="once">Once</option>
                 <option value="daily">Daily</option>
                 <option value="custom">Custom</option>
               </select>

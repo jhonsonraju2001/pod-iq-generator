@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Clock, Plus, Trash2, Fan, Lightbulb, Droplets, Zap } from "lucide-react";
 import { Schedule } from "@/types/pond";
 
@@ -18,7 +19,6 @@ const formatTime = (t: string) => {
 
 const getRepeatLabel = (repeat: string) => {
   switch (repeat) {
-    case "once": return "Once";
     case "daily": return "Daily";
     case "custom": return "Custom";
     default: return "Daily";
@@ -71,63 +71,82 @@ const ScheduleSection = ({ schedules, onAdd, onToggle, onDelete }: ScheduleSecti
         </div>
       ) : (
         schedules.map((s) => (
-          <div key={s.id} className="glass-card flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+          <div key={s.id} className="glass-card p-2 sm:p-3 flex items-center gap-1.5 sm:gap-3">
+            {/* Leading Icon Container (Fixed Size) */}
+            <div className={`w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 rounded-xl flex items-center justify-center ${
               s.enabled ? "bg-primary/10" : "bg-muted"
             }`}>
-              <Clock size={16} className={s.enabled ? "text-primary" : "text-muted-foreground"} />
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-lg">{getDeviceIcon(s.device)}</span>
-                <span className="font-bold text-foreground text-sm">
-                  {formatTime(s.startTime)} → {formatTime(s.stopTime)}
-                </span>
+              <div className={s.enabled ? "text-primary scale-90 sm:scale-100" : "text-muted-foreground scale-90 sm:scale-100"}>
+                {getDeviceIcon(s.device)}
               </div>
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-1 bg-primary/10 text-primary text-xs rounded-full font-bold">
+            </div>
+            
+            {/* Time & Tags (Flex-1) */}
+            <div className="flex-1 min-w-0 flex flex-col justify-center">
+              <div className="flex items-center gap-1 sm:gap-1.5 mb-1 sm:mb-1.5">
+                <Clock size={12} className="text-muted-foreground flex-shrink-0 sm:w-[14px] sm:h-[14px]" />
+                <div className="font-bold text-foreground text-[11px] sm:text-[13px] leading-tight flex flex-wrap items-center gap-x-1">
+                  <span className="whitespace-nowrap">{formatTime(s.startTime)}</span>
+                  <span className="text-muted-foreground">-</span>
+                  <span className="whitespace-nowrap">{formatTime(s.stopTime)}</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+                <span className="px-1.5 sm:px-2 py-0.5 bg-primary/10 text-primary text-[9px] sm:text-[10px] rounded-full font-bold whitespace-nowrap">
                   {getDeviceLabel(s.device)}
                 </span>
-                <span className="px-2 py-1 bg-secondary text-foreground text-xs rounded-full font-bold">
+                <span className="px-1.5 sm:px-2 py-0.5 bg-secondary text-foreground text-[9px] sm:text-[10px] rounded-full font-bold whitespace-nowrap">
                   {getRepeatLabel(s.repeat)}
                 </span>
-                <span className={`px-2 py-1 text-xs rounded-full font-bold ${
-                  s.enabled ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800"
+                <span className={`px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] rounded-full font-bold whitespace-nowrap ${
+                  s.enabled ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
                 }`}>
                   {s.enabled ? "Active" : "Inactive"}
                 </span>
               </div>
             </div>
+            
+            {/* Toggle Switch (Flutter Style) */}
             <button
               onClick={() => onToggle(s.id, s.enabled)}
-              className="toggle-track"
-              data-state={s.enabled ? "on" : "off"}
+              className={`relative inline-flex h-5 w-9 sm:h-6 sm:w-11 flex-shrink-0 items-center rounded-full transition-colors duration-300 focus:outline-none ${s.enabled ? 'bg-green-500' : 'bg-red-500'}`}
+              aria-checked={s.enabled}
+              role="switch"
             >
-              <div className="toggle-thumb" />
+              <span className={`inline-block h-3.5 w-3.5 sm:h-4 sm:w-4 transform rounded-full bg-white shadow transition-transform duration-300 ${s.enabled ? 'translate-x-4 sm:translate-x-6' : 'translate-x-1'}`} />
             </button>
-            <button onClick={() => setDeleteConfirmId(s.id)} className="text-muted-foreground hover:text-destructive transition-colors active:scale-90 p-1">
-              <Trash2 size={14} />
+            
+            {/* Delete Button */}
+            <button 
+              onClick={() => setDeleteConfirmId(s.id)} 
+              className="text-muted-foreground hover:text-destructive transition-colors active:scale-90 p-1 flex-shrink-0 sm:ml-1"
+              aria-label="Delete schedule"
+            >
+              <Trash2 size={16} className="sm:w-[18px] sm:h-[18px]" />
             </button>
           </div>
         ))
       )}
 
-      {deleteConfirmId && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/30 backdrop-blur-md" onClick={() => setDeleteConfirmId(null)}>
-          <div className="glass-card-elevated w-[90%] max-w-[360px] p-6 space-y-4 animate-bounce-in" onClick={(e) => e.stopPropagation()}>
+      {deleteConfirmId && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setDeleteConfirmId(null)}>
+          <div className="glass-card-elevated w-[90%] max-w-[340px] p-6 space-y-5 animate-bounce-in" onClick={(e) => e.stopPropagation()}>
             <div className="w-16 h-16 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto">
               <Trash2 size={32} className="text-destructive" />
             </div>
-            <h3 className="text-lg font-extrabold text-foreground text-center">Delete Schedule</h3>
-            <p className="text-sm text-muted-foreground text-center">
-              Are you sure you want to delete this schedule?
-            </p>
-            <div className="flex gap-3">
-              <button onClick={() => setDeleteConfirmId(null)} className="flex-1 pond-btn bg-secondary text-foreground">No</button>
-              <button onClick={handleDelete} className="flex-1 pond-btn-danger">Yes</button>
+            <div className="text-center">
+              <h3 className="text-xl font-extrabold text-foreground mb-2">Delete Schedule</h3>
+              <p className="text-sm text-muted-foreground">
+                Are you sure you want to delete this schedule? This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => setDeleteConfirmId(null)} className="flex-1 pond-btn bg-secondary text-foreground">Cancel</button>
+              <button onClick={handleDelete} className="flex-1 pond-btn-danger">Delete</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -21,7 +21,7 @@ const MotorControl = ({ motor, motorSending, motorElapsed, onToggle }: MotorCont
     }`}>
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xl font-extrabold text-foreground">Motor Control</p>
+          <p className="text-xl font-extrabold text-foreground">Generator</p>
           <p className="text-xs text-muted-foreground mt-0.5">
             {motorSending ? "Sending command..." : motor ? "Currently running" : "Currently stopped"}
           </p>

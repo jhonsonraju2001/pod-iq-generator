@@ -18,6 +18,9 @@ import Register from "@/pages/Register";
 import Home from "@/pages/Home";
 import AddDevice from "@/pages/AddDevice";
 import PondControl from "@/pages/PondControl";
+import SenderHub from "@/pages/SenderHub";
+import ReceiverDashboard from "@/pages/ReceiverDashboard";
+import AddReceiver from "@/pages/AddReceiver";
 import IoTControlRoom from "@/pages/IoTControlRoom";
 import SettingsPage from "@/pages/SettingsPage";
 import NotificationsPage from "@/pages/NotificationsPage";
@@ -96,6 +99,9 @@ const App = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/home" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+            <Route path="/sender-hub" element={<ProtectedRoute><SenderHub /></ProtectedRoute>} />
+            <Route path="/sender/:senderId" element={<ProtectedRoute><ReceiverDashboard /></ProtectedRoute>} />
+            <Route path="/add-receiver/:senderId" element={<ProtectedRoute><AddReceiver /></ProtectedRoute>} />
             <Route path="/add-device" element={<ProtectedRoute><AddDevice /></ProtectedRoute>} />
             <Route path="/pond/:pondId" element={<ProtectedRoute><PondControl /></ProtectedRoute>} />
             <Route path="/dashboard" element={<ProtectedRoute><IoTControlRoom /></ProtectedRoute>} />

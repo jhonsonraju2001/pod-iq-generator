@@ -3,14 +3,14 @@ import { getAuth, browserLocalPersistence, setPersistence } from "firebase/auth"
 import { getDatabase } from "firebase/database";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAPqYXxU_3AhpEIDCQBtK1Om_48ViwMROs",
-  authDomain: "iot-aquaculture-monitoring.firebaseapp.com",
-  databaseURL: "https://iot-aquaculture-monitoring-default-rtdb.firebaseio.com",
-  projectId: "iot-aquaculture-monitoring",
-  storageBucket: "iot-aquaculture-monitoring.firebasestorage.app",
-  messagingSenderId: "351930959006",
-  appId: "1:351930959006:web:f7621fedd09ecd981da78f",
-  measurementId: "G-572L6F8VRC",
+  apiKey: "AIzaSyAFtSCvn7yoaFdvkJM9K2sJrpKnEFmHzN0",
+  authDomain: "pond-iq-2.firebaseapp.com",
+  databaseURL: "https://pond-iq-2-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pond-iq-2",
+  storageBucket: "pond-iq-2.firebasestorage.app",
+  messagingSenderId: "633205767379",
+  appId: "1:633205767379:web:222d2584f436a823466826",
+  measurementId: "G-TF3BVEVT97"
 };
 
 const app = initializeApp(firebaseConfig);

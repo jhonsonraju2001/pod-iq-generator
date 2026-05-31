@@ -114,6 +114,12 @@ const PondCard = ({ pond, currentUID }: PondCardProps) => {
           >
             Control Panel <ChevronRight size={16} />
           </button>
+          <button
+            onClick={() => navigate(`/sender/${pond.id}`)}
+            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-secondary text-secondary-foreground text-sm font-bold active:scale-[0.97] transition-all duration-200 border border-secondary"
+          >
+            Sender Panel <ChevronRight size={16} />
+          </button>
         </div>
       </div>
     </div>
