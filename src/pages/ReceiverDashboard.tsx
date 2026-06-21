@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { iotRepo } from '@/lib/iotRepository';
-import { Sender, Receiver, SensorData, ReceiverType } from '@/types/iot';
+import { Sender, Receiver, ReceiverType } from '@/types/iot';
+import { isDeviceOnline, getServerTime } from '@/lib/pondConnectivity';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { ArrowLeft, Link as LinkIcon, Settings2, Activity, Thermometer, Droplets, Zap, ChevronLeft, Plus } from 'lucide-react';
+import { ArrowLeft, Link as LinkIcon, Settings2, Zap, ChevronLeft, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -13,8 +14,14 @@ const ReceiverDashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [sender, setSender] = useState<Sender | null>(null);
-  const [sensors, setSensors] = useState<any>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [receiverToDelete, setReceiverToDelete] = useState<Receiver | null>(null);
+  const [now, setNow] = useState(getServerTime());
+  
+  useEffect(() => {
+    const interval = setInterval(() => setNow(getServerTime()), 5000);
+    return () => clearInterval(interval);
+  }, []);
   
   useEffect(() => {
     if (!senderId || !user) return;
@@ -56,10 +63,8 @@ const ReceiverDashboard = () => {
     };
 
     setupRealtimeListener();
-    const unsubSensors = iotRepo.listenToSensors(senderId, setSensors);
 
     return () => {
-      unsubSensors();
       unsubSender();
     };
   }, [senderId, user]);
@@ -77,46 +82,6 @@ const ReceiverDashboard = () => {
 
   const receiversList = sender.receivers ? Object.values(sender.receivers) : [];
   
-  // ==========================================
-  // ATS MONITOR LOGIC
-  // ==========================================
-  const STALE_TIMEOUT = 120000; // 2 minutes
-
-  const getAtsDevice = (type: string, fallbackType?: string) => {
-    const list = receiversList.filter(r => r.receiverType === type || (fallbackType && r.receiverType === fallbackType));
-    if (list.length === 0) return { exists: false, on: false, stale: true, lastSeen: 0 };
-    const device = list[0]; 
-    const isStale = (Date.now() - (device.lastSeen || 0)) > STALE_TIMEOUT;
-    const isOn = device.relays?.relay_1?.state === true;
-    return { exists: true, on: isOn, stale: isStale, lastSeen: device.lastSeen || 0 };
-  };
-
-  const atsAerator = getAtsDevice('aerator');
-  const atsMotor = getAtsDevice('motor', 'generator');
-  const atsRelay = getAtsDevice('relay');
-
-  const formatAtsTime = (ts: number) => ts ? new Date(ts).toLocaleTimeString() : "Never";
-  const getStateStr = (dev: any) => !dev.exists ? "N/A" : (dev.stale ? "UNKNOWN" : (dev.on ? "ON" : "OFF"));
-
-  let interlockStatus = "VALID";
-  if (atsAerator.exists && atsMotor.exists && !atsAerator.stale && !atsMotor.stale) {
-    if (atsAerator.on && atsMotor.on) interlockStatus = "FAULT — both ON detected";
-  }
-
-  let powerSource = "UNKNOWN";
-  if (!atsAerator.stale && atsAerator.on && !atsMotor.on) powerSource = "MAINS";
-  else if (!atsMotor.stale && atsMotor.on && !atsAerator.on) powerSource = "GENERATOR";
-  
-  let alertMsg = "System Normal";
-  if (interlockStatus.includes("FAULT")) {
-    alertMsg = "CRITICAL INTERLOCK FAULT";
-  } else if (atsMotor.exists && atsRelay.exists && atsMotor.on && !atsRelay.on && !atsMotor.stale && !atsRelay.stale) {
-    alertMsg = "CHECK WIRING (Generator ON but Receiver relay OFF)";
-  } else if ((atsAerator.exists && atsAerator.stale) || (atsMotor.exists && atsMotor.stale) || (atsRelay.exists && atsRelay.stale)) {
-    alertMsg = "STALE DATA WARNING";
-  }
-  // ==========================================
-  
   const groups: Record<ReceiverType, Receiver[]> = {
     aerator: [], motor: [], pump: [], light: [], generator: [], valve: [], relay: []
   };
@@ -133,42 +98,20 @@ const ReceiverDashboard = () => {
     const currentState = rec.relays?.relay_1?.state === true;
     const newState = !currentState;
     await iotRepo.updateReceiverState(senderId!, rec.receiverId, newState);
-    
-    // ==========================================
-    // ATS INTERLOCK RULE
-    // ==========================================
-    if (newState === true) {
-      if (rec.receiverType === 'aerator') {
-        const motors = receiversList.filter(r => r.receiverType === 'motor' || r.receiverType === 'generator');
-        for (const motor of motors) {
-          if (motor.relays?.relay_1?.state === true) {
-             await iotRepo.updateReceiverState(senderId!, motor.receiverId, false);
-             toast.warning(`Generator (${motor.receiverName}) turned OFF due to interlock rule.`);
-          }
-        }
-      } else if (rec.receiverType === 'motor' || rec.receiverType === 'generator') {
-        const aerators = receiversList.filter(r => r.receiverType === 'aerator');
-        for (const aerator of aerators) {
-          if (aerator.relays?.relay_1?.state === true) {
-             await iotRepo.updateReceiverState(senderId!, aerator.receiverId, false);
-             toast.warning(`Aerator (${aerator.receiverName}) turned OFF due to interlock rule.`);
-          }
-        }
-      }
-    }
-    // ==========================================
-
-    setSender(await iotRepo.getSender(senderId!));
   };
 
   const toggleMode = async (rec: Receiver) => {
     const currentMode = rec.relays?.relay_1?.mode || 'MANUAL';
     const newMode = currentMode === 'AUTO' ? 'MANUAL' : 'AUTO';
     await iotRepo.updateReceiverMode(senderId!, rec.receiverId, newMode);
-    setSender(await iotRepo.getSender(senderId!));
   };
 
-  const mainSensors = sensors?.ph ? sensors : { ph: 7.0, do: 6.5, temp: 24, lastUpdated: Date.now() };
+  const handleDeleteReceiver = async () => {
+    if (!receiverToDelete || !senderId) return;
+    await iotRepo.unlinkReceiver(senderId, receiverToDelete.receiverId);
+    toast.success(`Receiver ${receiverToDelete.receiverName} deleted`);
+    setReceiverToDelete(null);
+  };
 
   return (
     <div className="min-h-screen bg-background safe-bottom pb-24">
@@ -201,75 +144,6 @@ const ReceiverDashboard = () => {
       </div>
 
       <div className="px-5 mt-6 max-w-[480px] mx-auto space-y-6">
-        
-        {/* Sensor Dashboard */}
-        <div className="space-y-3">
-          <h3 className="text-sm font-extrabold text-muted-foreground uppercase tracking-wider mb-2 px-1 flex items-center gap-1.5">
-            <Activity size={16} className="text-primary" /> SENSOR DASHBOARD
-          </h3>
-          <div className="grid grid-cols-3 gap-3">
-            {/* pH Sensor */}
-            <div className="glass-card p-3 text-center flex flex-col justify-center items-center h-24">
-              <Droplets size={22} className="text-primary mb-2" />
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">PH LEVEL</p>
-              <p className="text-xl font-extrabold text-foreground mt-1">
-                {Number(mainSensors.ph || 7.0).toFixed(1)}
-              </p>
-            </div>
-
-            {/* DO Sensor */}
-            <div className="glass-card p-3 text-center flex flex-col justify-center items-center h-24">
-              <Activity size={22} className="text-primary mb-2" />
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">DO (MG/L)</p>
-              <p className="text-xl font-extrabold text-foreground mt-1">
-                {Number(mainSensors.do || 6.5).toFixed(1)}
-              </p>
-            </div>
-
-            {/* Temp Sensor */}
-            <div className="glass-card p-3 text-center flex flex-col justify-center items-center h-24">
-              <Thermometer size={22} className="text-primary mb-2" />
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">TEMP</p>
-              <p className="text-xl font-extrabold text-foreground mt-1">
-                {Number(mainSensors.temp ?? mainSensors.temperature ?? 24.0).toFixed(1)}°C
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* ATS MONITOR DASHBOARD */}
-        <div className="space-y-3">
-          <h3 className="text-sm font-extrabold text-muted-foreground uppercase tracking-wider mb-2 px-1 flex items-center gap-1.5">
-            <Zap size={16} className="text-warning" /> ATS LOGIC MONITOR
-          </h3>
-          <div className="glass-card p-4 space-y-2 font-mono text-[11px] md:text-xs">
-            <div className="flex justify-between border-b border-primary/10 pb-2 mb-2">
-              <span className="text-muted-foreground font-bold">Power Source:</span>
-              <span className={`font-extrabold ${powerSource === 'MAINS' ? 'text-success' : powerSource === 'GENERATOR' ? 'text-warning' : 'text-muted-foreground'}`}>{powerSource}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Aerator:</span>
-              <span><span className={atsAerator.on && !atsAerator.stale ? 'text-success font-bold' : ''}>{getStateStr(atsAerator)}</span> — last_seen: {formatAtsTime(atsAerator.lastSeen)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Generator/Motor:</span>
-              <span><span className={atsMotor.on && !atsMotor.stale ? 'text-warning font-bold' : ''}>{getStateStr(atsMotor)}</span> — last_seen: {formatAtsTime(atsMotor.lastSeen)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Receiver Relay:</span>
-              <span><span className={atsRelay.on && !atsRelay.stale ? 'text-primary font-bold' : ''}>{getStateStr(atsRelay)}</span> — last_seen: {formatAtsTime(atsRelay.lastSeen)}</span>
-            </div>
-            <div className="flex justify-between border-t border-primary/10 pt-2 mt-2">
-              <span className="text-muted-foreground font-bold">Interlock Status:</span>
-              <span className={`font-extrabold ${interlockStatus.includes('FAULT') ? 'text-destructive' : 'text-success'}`}>{interlockStatus}</span>
-            </div>
-            <div className="flex justify-between pt-1">
-              <span className="text-muted-foreground font-bold">Alert:</span>
-              <span className={`font-extrabold ${alertMsg === 'System Normal' ? 'text-success' : 'text-destructive'}`}>{alertMsg}</span>
-            </div>
-          </div>
-        </div>
-
         {/* Receiver Cards matching "AeratorControl" style */}
         {Object.entries(groups).map(([type, list]) => {
           if (list.length === 0) return null;
@@ -281,7 +155,7 @@ const ReceiverDashboard = () => {
               
               <div className="space-y-4">
                 {list.map(rec => {
-                  const isOnline = (Date.now() - (rec.lastSeen || 0)) < 90000;
+                  const isOnline = isDeviceOnline(rec.lastSeen, now);
                   const powerOn = rec.relays?.relay_1?.state === true;
                   const mode = rec.relays?.relay_1?.mode || 'MANUAL';
                   
@@ -295,18 +169,26 @@ const ReceiverDashboard = () => {
                             {isOnline ? "Online" : "Offline"}
                           </span>
                         </div>
-                        <div className="flex bg-secondary/60 rounded-full p-1">
+                        <div className="flex items-center gap-2">
+                          <div className="flex bg-secondary/60 rounded-full p-1">
+                            <button
+                              onClick={() => toggleMode(rec)}
+                              className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${mode === "AUTO" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}
+                            >
+                              AUTO
+                            </button>
+                            <button
+                              onClick={() => toggleMode(rec)}
+                              className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${mode === "MANUAL" ? "bg-warning text-white shadow-sm" : "text-muted-foreground"}`}
+                            >
+                              MANUAL
+                            </button>
+                          </div>
                           <button
-                            onClick={() => toggleMode(rec)}
-                            className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${mode === "AUTO" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"}`}
+                            onClick={() => setReceiverToDelete(rec)}
+                            className="w-8 h-8 rounded-full bg-destructive/10 text-destructive flex items-center justify-center transition-transform active:scale-90"
                           >
-                            AUTO
-                          </button>
-                          <button
-                            onClick={() => toggleMode(rec)}
-                            className={`px-3 py-1 text-[10px] font-bold rounded-full transition-all ${mode === "MANUAL" ? "bg-warning text-white shadow-sm" : "text-muted-foreground"}`}
-                          >
-                            MANUAL
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </div>
@@ -371,6 +253,31 @@ const ReceiverDashboard = () => {
           </div>
         )}
       </div>
+
+      {receiverToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/30 backdrop-blur-sm px-5" onClick={() => setReceiverToDelete(null)}>
+          <div className="w-full max-w-sm bg-card rounded-[2rem] p-6 space-y-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-xl font-extrabold text-foreground text-center">Delete Receiver?</h3>
+            <p className="text-sm text-muted-foreground text-center">
+              Are you sure you want to delete <span className="font-bold text-foreground">{receiverToDelete.receiverName}</span>? This action cannot be undone.
+            </p>
+            <div className="flex gap-3 pt-4">
+              <button 
+                onClick={() => setReceiverToDelete(null)} 
+                className="flex-1 pond-btn bg-secondary text-foreground"
+              >
+                Ignore
+              </button>
+              <button 
+                onClick={handleDeleteReceiver} 
+                className="flex-1 pond-btn bg-destructive text-destructive-foreground"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

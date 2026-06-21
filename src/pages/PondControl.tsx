@@ -16,6 +16,8 @@ import EventLogSection from "@/components/pond/EventLogSection";
 import RechargeStatusCard from "@/components/RechargeStatusCard";
 import PowerStatusCard from "@/components/pond/PowerStatusCard";
 import WifiStatusCard from "@/components/pond/WifiStatusCard";
+import PhaseStatusCard from "@/components/pond/PhaseStatusCard";
+import PhaseGraphCard from "@/components/pond/PhaseGraphCard";
 import { Schedule } from "@/types/pond";
 import { usePondMonitor } from "@/contexts/PondMonitorContext";
 
@@ -388,6 +390,9 @@ const PondControl = () => {
           isOnline={isOnline}
           onToggleLight={handleManualLight}
         />
+
+        <PhaseStatusCard pondId={pondId || ""} />
+        <PhaseGraphCard pondId={pondId || ""} />
 
         <button 
           onClick={() => setShowSystemStatus(true)}
